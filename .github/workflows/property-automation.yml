@@ -8,9 +8,9 @@ permissions:
   contents: write
 
 on:
-  # 매일 오후 11시 59분에 자동 실행
+  # 매일 자정 1분에 자동 실행
   schedule:
-    - cron: '59 14 * * *'  # UTC 14:59 = KST 23:59
+    - cron: '1 15 * * *'  # UTC 15:01 = KST 00:01
 
   # 수동 실행 (테스트용)
   workflow_dispatch:
@@ -337,7 +337,7 @@ jobs:
         echo "💡 매물을 예약하려면:"
         echo "1. PC GUI에서 매물 선택"
         echo "2. GitHub에 scheduled_properties.json 업로드"
-        echo "3. 오후 11시 59분에 자동 실행됨"
+        echo "3. 다음 자정에 자동 실행됨"
 
   # 모든 오류 감지 및 알림 (매물 실패 + 시스템 오류)
   final-check:
