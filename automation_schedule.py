@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 SCHEDULE = "data/scheduled_properties.json"
 LEDGER = "results/registration-state.json"
 KST = timezone(timedelta(hours=9))
+MISSED_RUN_CRON = "0 18 * * *"
 
 
 def api(path, method="GET", body=None):
@@ -103,13 +104,24 @@ def property_numbers(values):
 
 
 def run():
+    start = cycle_start(datetime.now(KST))
+    if os.environ.get("SCHEDULE_CRON") == MISSED_RUN_CRON:
+        current_run = os.environ["GITHUB_RUN_ID"]
+        if any(
+            str(run["id"]) != current_run
+            and run["status"] in {"in_progress", "completed"}
+            and run["conclusion"] not in {"cancelled", "skipped", "stale"}
+            for run in scheduled_runs(start)
+        ):
+            print("이번 주기에 앞선 예약 실행이 시작되어 03:00 복구 실행을 건너뜁니다.")
+            return 0
+
     manual = os.environ.get("MANUAL_PROPERTIES", "").strip()
     schedule, schedule_sha = read_file(SCHEDULE)
     if not manual and schedule_sha is None:
         print("예약 매물 없음")
         return 0
 
-    start = cycle_start(datetime.now(KST))
     batch = ""
     if schedule_sha:
         created = datetime.fromisoformat(schedule["created_at"])
@@ -164,14 +176,17 @@ def run():
     return int(bool(exit_code or remaining))
 
 
-def watch():
-    start = cycle_start(datetime.now(KST))
+def scheduled_runs(start):
     since = start.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-    runs = api(
+    return api(
         "actions/workflows/property-automation.yml/runs"
         f"?branch=main&event=schedule&created=%3E%3D{since}&per_page=50"
     )["workflow_runs"]
-    started = [run for run in runs if run["status"] in {"in_progress", "completed"}]
+
+
+def watch():
+    start = cycle_start(datetime.now(KST))
+    started = [run for run in scheduled_runs(start) if run["status"] in {"in_progress", "completed"}]
     if any(run["conclusion"] == "success" for run in started):
         return 0
     if any(run["status"] == "in_progress" for run in started):

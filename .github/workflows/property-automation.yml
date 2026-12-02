@@ -5,6 +5,7 @@ on:
     - cron: '59 14 * * *' # 23:59 KST
     - cron: '15 15 * * *' # 00:15 KST
     - cron: '35 15 * * *' # 00:35 KST
+    - cron: '0 18 * * *' # 03:00 KST, missed-run recovery only
   workflow_dispatch:
     inputs:
       property_numbers:
@@ -17,6 +18,7 @@ on:
         default: false
 
 permissions:
+  actions: read
   contents: write
 
 concurrency:
@@ -49,6 +51,7 @@ jobs:
           LOGIN_PASSWORD: ${{ secrets.LOGIN_PASSWORD }}
           MANUAL_PROPERTIES: ${{ inputs.property_numbers }}
           TEST_MODE: ${{ inputs.test_mode == true }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
           TZ: Asia/Seoul
       - name: Upload execution diagnostics
         if: always()
@@ -61,7 +64,7 @@ jobs:
             *.png
           retention-days: 7
       - name: Send final failure email
-        if: failure() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '35 15 * * *')
+        if: failure() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '35 15 * * *' || github.event.schedule == '0 18 * * *')
         uses: dawidd6/action-send-mail@v3
         with:
           server_address: smtp.gmail.com
