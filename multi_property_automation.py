@@ -28,6 +28,7 @@ class MultiPropertyAutomation:
 
         self.registration_context = json.loads(os.getenv('REGISTRATION_CONTEXT', 'null'))
         self.payment_attempts = set()
+        self.payment_confirmation_uncertain = False
         self.fullname_mapping = {}
         self.property_name_mapping = {}
 
@@ -858,6 +859,9 @@ class MultiPropertyAutomation:
                 - (False, "saved"): 매물 저장됨 (재시도 필요)
                 - (False, "failed"): 결제 실패
         """
+        if self.payment_confirmation_uncertain or property_number in self.payment_attempts:
+            return (False, "confirmation_pending")
+
         try:
             print(f"   💳 결제 처리 중...")
 
@@ -917,8 +921,8 @@ class MultiPropertyAutomation:
                 return (False, "failed")
 
             if self.registration_context:
-                if property_number in self.payment_attempts:
-                    return (False, "confirmation_pending")
+                # A late confirmation from this click could be mistaken for the next payment.
+                self.payment_confirmation_uncertain = True
                 self.payment_attempts.add(property_number)
                 await asyncio.to_thread(
                     record_payment, self.registration_context, property_number, "pending"
@@ -965,6 +969,7 @@ class MultiPropertyAutomation:
                     await asyncio.to_thread(
                         record_payment, self.registration_context, property_number, "confirmed"
                     )
+                    self.payment_confirmation_uncertain = False
                 return (True, "success")
             else:
                 # 타임아웃: "로켓전송이 완료되었습니다"를 받지 못함
