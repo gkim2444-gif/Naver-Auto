@@ -1,0 +1,40 @@
+name: Property Automation Watchdog
+
+on:
+  schedule:
+    - cron: '7 16 * * *' # 01:07 KST
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check scheduled workflow runs
+        run: python3 automation_schedule.py watch
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Send watchdog alert
+        if: failure()
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.NOTIFY_EMAIL }}
+          password: ${{ secrets.NOTIFY_EMAIL_PASSWORD }}
+          subject: '매물 자동화 미실행 또는 실행 상태 확인 필요'
+          to: ${{ secrets.NOTIFY_EMAIL }}
+          from: ${{ secrets.NOTIFY_EMAIL }}
+          body: |
+            예약 실행 기록과 감시 작업 로그를 확인해 주세요.
+            ${{ github.server_url }}/${{ github.repository }}/actions/workflows/property-automation.yml
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
