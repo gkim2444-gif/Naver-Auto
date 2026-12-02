@@ -1,14 +1,10 @@
 # multi_property_automation.py - 다중 매물 처리
 
 import asyncio
-import json
-import re
 import os
 import sys
 from datetime import datetime
 from playwright.async_api import async_playwright
-
-from automation_schedule import record_payment
 
 class MultiPropertyAutomation:
     def __init__(self):
@@ -26,9 +22,6 @@ class MultiPropertyAutomation:
         
         self.test_mode = os.getenv('TEST_MODE', 'false').lower() == 'true'
 
-        self.registration_context = json.loads(os.getenv('REGISTRATION_CONTEXT', 'null'))
-        self.payment_attempts = set()
-        self.payment_confirmation_uncertain = False
         self.fullname_mapping = {}
         self.property_name_mapping = {}
 
@@ -292,7 +285,7 @@ class MultiPropertyAutomation:
                         number_cell = await row.query_selector('td:nth-child(3) > div.numberN')
                         if number_cell:
                             number_text = await number_cell.inner_text()
-                            if property_number in re.findall(r'[0-9]+', number_text):
+                            if property_number in number_text.strip():
                                 print(f"🎯 매물번호 {property_number} 발견! ({current_page}페이지, 행 {i})")
 
                                 # 광고유형 확인 (8번째 컬럼)
@@ -526,7 +519,7 @@ class MultiPropertyAutomation:
                                 number_cell = await row.query_selector('td:nth-child(3) > div.numberN')
                                 if number_cell:
                                     number_text = await number_cell.inner_text()
-                                    if property_number in re.findall(r'[0-9]+', number_text):
+                                    if property_number in number_text.strip():
                                         print(f"   🎯 매물번호 {property_number} 발견!")
 
                                         ad_type_cell = await row.query_selector('td:nth-child(8)')
@@ -757,7 +750,7 @@ class MultiPropertyAutomation:
                     number_cell = await row.query_selector('td:nth-child(3) > div.numberN')
                     if number_cell:
                         number_text = await number_cell.inner_text()
-                        if property_number in re.findall(r'[0-9]+', number_text):
+                        if property_number in number_text.strip():
                             print(f"   🎯 종료매물에서 매물번호 {property_number} 발견! ({current_page}페이지)")
                             found = True
 
@@ -859,9 +852,6 @@ class MultiPropertyAutomation:
                 - (False, "saved"): 매물 저장됨 (재시도 필요)
                 - (False, "failed"): 결제 실패
         """
-        if self.payment_confirmation_uncertain or property_number in self.payment_attempts:
-            return (False, "confirmation_pending")
-
         try:
             print(f"   💳 결제 처리 중...")
 
@@ -920,15 +910,6 @@ class MultiPropertyAutomation:
                 print(f"   ❌ 결제하기 버튼을 찾을 수 없음")
                 return (False, "failed")
 
-            if self.registration_context:
-                # A late confirmation from this click could be mistaken for the next payment.
-                self.payment_confirmation_uncertain = True
-                self.payment_attempts.add(property_number)
-                await asyncio.to_thread(
-                    record_payment, self.registration_context, property_number, "pending"
-                )
-            if popup_messages is not None:
-                popup_messages.clear()
             await payment_button.click()
             print(f"   ✅ 결제하기 버튼 클릭 완료")
 
@@ -965,11 +946,6 @@ class MultiPropertyAutomation:
                             return (False, "failed")
 
             if payment_success:
-                if self.registration_context:
-                    await asyncio.to_thread(
-                        record_payment, self.registration_context, property_number, "confirmed"
-                    )
-                    self.payment_confirmation_uncertain = False
                 return (True, "success")
             else:
                 # 타임아웃: "로켓전송이 완료되었습니다"를 받지 못함
@@ -1365,7 +1341,7 @@ class MultiPropertyAutomation:
                 number_cell = await row.query_selector('td:nth-child(3) > div.numberN')
                 if number_cell:
                     number_text = await number_cell.inner_text()
-                    if property_number in re.findall(r'[0-9]+', number_text):
+                    if property_number in number_text.strip():
                         print(f"   종료매물에서 매물번호 {property_number} 발견!")
 
                         # 재광고 버튼 클릭 직전 팝업 제거 (시간 경과로 재생성된 팝업 제거)
@@ -1548,10 +1524,6 @@ class MultiPropertyAutomation:
         print(f"🚀 다중 매물 자동화 시작 (배치 모드) - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
         print("="*80)
 
-        if self.test_mode:
-            print("테스트 모드: 브라우저 실행 생략")
-            return
-
         if not self.property_numbers:
             print("❌ 처리할 매물번호가 없습니다.")
             sys.exit(1)
@@ -1692,7 +1664,7 @@ class MultiPropertyAutomation:
                     payment_result = payment_results.get(prop_num)
                     if payment_result:
                         success, status = payment_result
-                        if not success and prop_num not in self.payment_attempts:
+                        if not success:
                             failed_payments[prop_num] = status
 
                 for prop_num, (success, status) in exposure_results.items():
@@ -1879,7 +1851,7 @@ class MultiPropertyAutomation:
                                             number_cell = await row.query_selector('td:nth-child(3) > div.numberN')
                                             if number_cell:
                                                 number_text = await number_cell.inner_text()
-                                                if property_number in re.findall(r'[0-9]+', number_text):
+                                                if property_number in number_text.strip():
                                                     print(f"   🎯 매물번호 {property_number} 발견!")
                                                     property_found = True
 
