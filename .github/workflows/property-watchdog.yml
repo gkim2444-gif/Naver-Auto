@@ -2,7 +2,7 @@ name: Property Automation Watchdog
 
 on:
   schedule:
-    - cron: '7 16 * * *' # 01:07 KST
+    - cron: '30 17 * * *' # 02:30 KST
   workflow_dispatch:
 
 permissions:
