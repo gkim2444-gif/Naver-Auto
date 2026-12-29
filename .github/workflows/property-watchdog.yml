@@ -2,7 +2,7 @@ name: Property Automation Watchdog
 
 on:
   schedule:
-    - cron: '30 17 * * *' # 02:30 KST
+    - cron: '30 16 * * *' # 01:30 KST (01:00 외부 정시 트리거 미실행 감시)
   workflow_dispatch:
 
 permissions:

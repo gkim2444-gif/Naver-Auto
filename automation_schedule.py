@@ -184,9 +184,18 @@ def scheduled_runs(start):
     )["workflow_runs"]
 
 
+def watch_runs(start):
+    since = start.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    runs = api(
+        "actions/workflows/property-automation.yml/runs"
+        f"?branch=main&created=%3E%3D{since}&per_page=50"
+    )["workflow_runs"]
+    return [run for run in runs if run.get("event") in {"workflow_dispatch", "schedule"}]
+
+
 def watch():
     start = cycle_start(datetime.now(KST))
-    started = [run for run in scheduled_runs(start) if run["status"] in {"in_progress", "completed"}]
+    started = [run for run in watch_runs(start) if run["status"] in {"in_progress", "completed"}]
     if any(run["conclusion"] == "success" for run in started):
         return 0
     if any(run["status"] == "in_progress" for run in started):
